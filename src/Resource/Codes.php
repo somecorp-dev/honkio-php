@@ -21,7 +21,9 @@ final class Codes
      * stored. Needs a key with the Sign-in codes product and a verified
      * business. Takes no idempotency key and is never retried: after a network
      * error or CARRIER_TIMEOUT the code may or may not have been sent, so look
-     * for it with messages->list before sending again.
+     * for it before sending again: in the dashboard's message list, or with
+     * messages->list on a key that can read messages (a key with only the
+     * Sign-in codes product cannot).
      *
      * @param array<string, mixed> $params
      * @return array<mixed>
