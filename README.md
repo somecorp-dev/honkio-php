@@ -153,6 +153,7 @@ Query lists repeat the key (`['status' => ['a', 'b']]` becomes `status=a&status=
 | `pricing` | `get()`: current prices in CAD cents (`message_cost_cents`, `verification_cost_cents`, number rent and fees; email and push in millicents) |
 | `topupCapRequests` | `create($params)`, `list()` |
 | `optInConfirmations` | `send($params)`, `list($query)` |
+| `codes` | `send($params)` (`to`, `body`): a sign-in code you were given, from your local numbers. No consent record; the body is never stored. Needs the Sign-in codes key product. A body that is not only a code (4 to 10 digits, no link, at most 2 segments) throws with code `CODE_MESSAGE_INVALID` and `details['reason']`. Never retried |
 | `verify` | `start($params)`, `check($id, $params)`, `get($id)`, `list($query)`. A test key sends nothing; the verification's `test_code` is the code that completes it (`null` on a live one) |
 | `consents` | `create($params)`, `recordBatch($params)`, `list($query)`, `check($subject)`, `revoke($subject)` |
 | `consentBatches` | `list($query)`, `get($id)` |

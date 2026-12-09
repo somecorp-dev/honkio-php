@@ -2,6 +2,13 @@
 
 Versions are published to Packagist from a read-only mirror by hand; a version without a date is not published yet.
 
+## 0.7.0
+
+### Added
+
+- `codes->send(['to' => ..., 'body' => ...])` sends a sign-in code you were given, such as an identity provider's multi-factor text (`POST /v1/codes`), from one of your local numbers. No consent record is needed and the body is never stored. It needs a key with the Sign-in codes product. Refusals throw as usual: `CODE_MESSAGE_INVALID` (`details['reason']`), `NO_SENDING_NUMBER`, `NUMBER_RATE_LIMITED`, `OPT_OUT_BLOCKED` and `BUSINESS_VERIFICATION_REQUIRED`. It takes no idempotency key and is never retried. Listed in `Honkio\Endpoints`.
+- Messages gain `is_sign_in_code`: true for a message sent with `codes->send`, whose `body` is `null`.
+
 ## 0.6.0 (2026-11-24)
 
 ### Added

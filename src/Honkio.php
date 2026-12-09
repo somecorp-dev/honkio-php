@@ -12,6 +12,7 @@ use Honkio\Resource\AuthApps;
 use Honkio\Resource\AutoTopup;
 use Honkio\Resource\Batch;
 use Honkio\Resource\BusinessVerification;
+use Honkio\Resource\Codes;
 use Honkio\Resource\ConsentBatches;
 use Honkio\Resource\Consents;
 use Honkio\Resource\Domains;
@@ -44,7 +45,7 @@ use Honkio\Resource\Webhooks;
  */
 final class Honkio
 {
-    public const VERSION = '0.6.0';
+    public const VERSION = '0.7.0';
     public const DEFAULT_BASE_URL = 'https://api.honkio.ca';
 
     public readonly Emails $emails;
@@ -75,6 +76,7 @@ final class Honkio
     public readonly SendLimit $sendLimit;
     public readonly Pricing $pricing;
     public readonly TopupCapRequests $topupCapRequests;
+    public readonly Codes $codes;
     public readonly Verify $verify;
     public readonly Consents $consents;
     public readonly ConsentBatches $consentBatches;
@@ -139,6 +141,7 @@ final class Honkio
         $this->sendLimit = new SendLimit($http);
         $this->pricing = new Pricing($http);
         $this->topupCapRequests = new TopupCapRequests($http);
+        $this->codes = new Codes($http);
         $this->verify = new Verify($http);
         $this->consents = new Consents($http);
         $this->consentBatches = new ConsentBatches($http);

@@ -28,6 +28,9 @@ final class HttpClient
      */
     private const KEYED_ROUTES = ['POST /v1/messages', 'POST /v1/emails', 'POST /v1/emails/batch', 'POST /v1/push', 'POST /v1/notify'];
 
+    /** Never retried: a sign-in code that arrives a minute late is useless, so the caller hears the first answer at once. */
+    private const NEVER_RETRIED = ['POST /v1/codes'];
+
     /** Nothing was sent or charged, and waiting is the fix: safe to retry on any route. */
     private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED'];
 
@@ -158,6 +161,7 @@ final class HttpClient
             $options,
             $safeToRepeat,
             static fn (int $status, string $text): array => [$status, ResponseParser::parse($status, $text)],
+            !in_array("$method $template", self::NEVER_RETRIED, true),
         );
     }
 
@@ -338,7 +342,7 @@ final class HttpClient
      * @throws ApiException
      * @throws ConnectionException
      */
-    private function sendWithRetries(string $method, string $url, array $options, bool $safeToRepeat, callable $parse): mixed
+    private function sendWithRetries(string $method, string $url, array $options, bool $safeToRepeat, callable $parse, bool $retry = true): mixed
     {
         // while (true), not for (;;): PHPStan 1.x (the lowest supported)
         // only reads the first as never falling through to a missing return.
@@ -350,7 +354,7 @@ final class HttpClient
 
                 return $parse($status, $text);
             } catch (ApiException|ConnectionException $e) {
-                $wait = $this->retryWait($e, $safeToRepeat, $attempt, $retryAfter);
+                $wait = $retry ? $this->retryWait($e, $safeToRepeat, $attempt, $retryAfter) : null;
                 if ($wait === null) {
                     throw $e;
                 }

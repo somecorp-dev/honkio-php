@@ -62,6 +62,19 @@ final class RetryTest extends TestCase
         return new ConnectException('Connection reset by peer', new Request('GET', 'https://api.honkio.ca/'));
     }
 
+    public function testCodesSendIsNeverRetried(): void
+    {
+        $mock = new MockHttp([self::error(429, 'NUMBER_RATE_LIMITED', ['retry_after_seconds' => 7], '7'), self::sent()]);
+
+        $this->expectException(RateLimitException::class);
+        try {
+            $this->client($mock)->callArray('POST', '/v1/codes', [], [], ['to' => '+16135550123', 'body' => 'Your code is 482913']);
+        } finally {
+            $this->assertSame(1, $mock->count());
+            $this->assertSame([], $this->waits);
+        }
+    }
+
     public function testNumberRateLimitedWaitsOutRetryAfter(): void
     {
         $mock = new MockHttp([self::error(429, 'NUMBER_RATE_LIMITED', ['retry_after_seconds' => 7], '7'), self::sent()]);

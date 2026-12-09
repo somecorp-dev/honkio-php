@@ -212,6 +212,16 @@ final class SmsResourcesTest extends TestCase
         $this->assertRequest($mock, 'GET', '/v1/phone-numbers');
     }
 
+    public function testCodesSend(): void
+    {
+        [$honkio, $mock] = MockHttp::honkio([MockHttp::json(201, ['id' => 'msg_1', 'status' => 'SENT'])]);
+        $result = $honkio->codes->send(['to' => '+16135550123', 'body' => 'Your code is 482913']);
+
+        $this->assertSame('msg_1', $result['id']);
+        $this->assertRequest($mock, 'POST', '/v1/codes');
+        $this->assertSame(['to' => '+16135550123', 'body' => 'Your code is 482913'], $mock->jsonBody(0));
+    }
+
     public function testVerify(): void
     {
         [$honkio, $mock] = MockHttp::honkio([

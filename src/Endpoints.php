@@ -24,6 +24,7 @@ final class Endpoints
         ['phoneNumbers', 'list', 'GET', '/v1/phone-numbers'],
         ['phoneNumbers', 'get', 'GET', '/v1/phone-numbers/{id}'],
         ['phoneNumbers', 'release', 'DELETE', '/v1/phone-numbers/{id}'],
+        ['codes', 'send', 'POST', '/v1/codes'],
         ['verify', 'start', 'POST', '/v1/verify'],
         ['verify', 'check', 'POST', '/v1/verify/{id}/check'],
         ['verify', 'get', 'GET', '/v1/verify/{id}'],
