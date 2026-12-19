@@ -24,9 +24,9 @@ final class HttpClient
 
     /**
      * The routes that honour Idempotency-Key (api/src/routes/messages,
-     * emails and push). A call without a key gets a generated one, kept across its retries.
+     * emails, push, notify and schedules' create). A call without a key gets a generated one, kept across its retries.
      */
-    private const KEYED_ROUTES = ['POST /v1/messages', 'POST /v1/emails', 'POST /v1/emails/batch', 'POST /v1/push', 'POST /v1/notify'];
+    private const KEYED_ROUTES = ['POST /v1/messages', 'POST /v1/emails', 'POST /v1/emails/batch', 'POST /v1/push', 'POST /v1/notify', 'POST /v1/schedules'];
 
     /** Never retried: a sign-in code that arrives a minute late is useless, so the caller hears the first answer at once. */
     private const NEVER_RETRIED = ['POST /v1/codes'];

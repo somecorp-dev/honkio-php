@@ -24,6 +24,7 @@ use Honkio\Resource\Notifications;
 use Honkio\Resource\Notify;
 use Honkio\Resource\Push;
 use Honkio\Resource\Recipients;
+use Honkio\Resource\Schedules;
 use Honkio\Resource\OptInConfirmations;
 use Honkio\Resource\PhoneNumbers;
 use Honkio\Resource\Pricing;
@@ -56,6 +57,8 @@ final class Honkio
     public readonly Notifications $notifications;
     /** Recipient profiles: contact details for your users, keyed by your own user id. */
     public readonly Recipients $recipients;
+    /** Recurring sends: a cron or nth-weekday rule that makes a normal send at each occurrence. */
+    public readonly Schedules $schedules;
     public readonly Batch $batch;
     public readonly Domains $domains;
     public readonly Suppressions $suppressions;
@@ -127,6 +130,7 @@ final class Honkio
         $this->notify = new Notify($http);
         $this->notifications = new Notifications($http);
         $this->recipients = new Recipients($http);
+        $this->schedules = new Schedules($http);
         $this->batch = new Batch($http);
         $this->domains = new Domains($http);
         $this->suppressions = new Suppressions($http);

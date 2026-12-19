@@ -2,6 +2,15 @@
 
 Versions are published to Packagist from a read-only mirror by hand; a version without a date is not published yet.
 
+## Unreleased
+
+### Added
+
+- `schedules`: recurring sends (`/v1/schedules`). `create`, `preview` (the next five occurrences a rule would make), `list`, `get` (with `next_runs` and `last_run`), `update`, `pause`, `resume`, `skip` (the next occurrence only), `delete` and `runs`. A schedule's `rule` is a 5-field `cron` or an `nth_weekday` (`weekday`, `nth` 1-4 or -1, `time`), run in an IANA `timezone`; its `target` is one of `sms`, `email`, `push`, `notify` or `group_sms` with that endpoint's body. Each run is charged and checked when it goes out, as a send you make yourself. `starts_at` and `ends_at` take a `DateTimeInterface` or an ISO 8601 string. Listed in `Honkio\Endpoints`.
+- `WebhookEvents` gain the webhook events `schedule.run.succeeded`, `schedule.run.refused`, `schedule.paused` and `schedule.ended`.
+- `schedules->create($params, $idempotencyKey)` sends an Idempotency-Key, generated per call when you give none and kept across the SDK's retries: a retried create returns the first schedule instead of making a second one (which would send every occurrence twice).
+- `sched:` is a reserved Idempotency-Key prefix, like `notify:`: HonkIO uses it for the sends a schedule makes, so do not start your own keys with it.
+
 ## 0.7.0 (2026-12-08)
 
 ### Added

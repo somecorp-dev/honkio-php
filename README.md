@@ -123,7 +123,7 @@ foreach ($limits['number_queues'] as $queue) {
 
 ## Idempotency
 
-`messages->send`, `emails->send` and `batch->send` always send an `Idempotency-Key` header: the key you pass as their last argument, otherwise a generated UUID that stays the same on each retry of that call. The API answers a repeated key with the original result, so a retry can never send or charge twice.
+`messages->send`, `emails->send`, `batch->send` and `schedules->create` always send an `Idempotency-Key` header: the key you pass as their last argument, otherwise a generated UUID that stays the same on each retry of that call. The API answers a repeated key with the original result, so a retry can never send or charge twice.
 
 The generated key covers only the client's own retries. If your code sends again after an exception (a queued job that runs again, say), pass your own key, derived from what is being sent (an order id), so the API recognises the repeat.
 
@@ -163,6 +163,7 @@ Query lists repeat the key (`['status' => ['a', 'b']]` becomes `status=a&status=
 | `batch` | `send($emails, $idempotencyKey)`: a list of up to 100 emails, or `['template' => ..., 'recipients' => [...]]` for up to 500 recipients |
 | `domains` | `create($params)`, `get($id)`, `list()`, `update($id, $params)`, `verify($id)`, `remove($id)` |
 | `suppressions` | `create(['email_address' => ...])`, `list($query)` (`reason`, `address`), `remove($emailAddress)` |
+| `schedules` | `create($params, $idempotencyKey)`, `preview($params)`, `list($query)` (`status`, `target_type`, `limit`, `cursor`), `get($id)`, `update($id, $params)`, `pause($id)`, `resume($id)`, `skip($id)`, `delete($id)`, `runs($id, $query)`; see [Schedules](#schedules) |
 | `templates` | Templates with email, SMS and push parts in English and French (`/v1/templates`): `create`, `get($idOrAlias)`, `list`, `update`, `publish`, `rollback($idOrAlias, ['version' => 2])`, `versions`, `remove`; see [Templates](#templates) |
 | `emailTemplates` | Deprecated: use `templates`. The email-only shape (`/v1/email-templates`) of the templates that have an email part, with the same methods |
 | `authApps` | HonkIO Auth; see [HonkIO Auth](#honkio-auth) |
@@ -190,6 +191,25 @@ $honkio->messages->send(['from' => '+1416XXXXXXX', 'to' => '+1613XXXXXXX', 'temp
 ```
 
 A send in a language uses that language's part for the channel, else the default language's. On `update`, each part you name replaces that part, `null` removes it, and parts you leave out are kept; `'parts' => ['fr' => null]` removes every French part. `publish`, `rollback` and `remove` need a live key.
+
+### Schedules
+
+A schedule stores one send and a rule for when it repeats, in a time zone: an appointment reminder every Monday, a digest on the first of the month. Each run is an ordinary send, checked and charged when it goes out. `rule` is a 5-field `cron` or an `nth_weekday` (`['weekday' => 'fri', 'nth' => -1, 'time' => '16:00']` is the last Friday); `target` holds one of `sms`, `email`, `push`, `notify` or `group_sms` with that endpoint's body.
+
+```php
+$schedule = $honkio->schedules->create([
+    'name' => 'Monday appointment reminders',
+    'rule' => ['cron' => '0 9 * * 1'], // Mondays at 09:00
+    'timezone' => 'America/Toronto',
+    'target' => ['sms' => ['from' => '+1416XXXXXXX', 'to' => '+1613XXXXXXX', 'body' => 'Reminder: your appointment is this week.']],
+], idempotencyKey: 'reminders-patient-42'); // a retried create returns this schedule, never a second one
+
+$page = $honkio->schedules->list(['status' => 'active', 'limit' => 20]); // $page['data'], $page['has_more'], $page['next_cursor']
+$honkio->schedules->pause($schedule['id']);
+$honkio->schedules->resume($schedule['id']); // from the next occurrence after now; missed runs are not sent
+```
+
+`create` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `preview(['rule' => ..., 'timezone' => ...])` returns the next five run times without creating anything. A key limited to some numbers or domains must name a `from` it may use, and sees only its own schedules, so a `list` page can come back short while `has_more` is true.
 
 ### Consent
 

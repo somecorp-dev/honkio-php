@@ -108,6 +108,7 @@ final class Endpoints
         ...self::AUTH_APPS,
         ...self::PUSH,
         ...self::NOTIFY,
+        ...self::SCHEDULES,
     ];
 
     /**
@@ -231,6 +232,26 @@ final class Endpoints
         ['recipients', 'get', 'GET', '/v1/recipients/{user_id}'],
         ['recipients', 'list', 'GET', '/v1/recipients'],
         ['recipients', 'delete', 'DELETE', '/v1/recipients/{user_id}'],
+    ];
+
+    /**
+     * The recurring-send routes (/v1/schedules), part of ALL: SpecContractTest
+     * checks them against the snapshot, and tests/SchedulesResourcesTest.php
+     * against the Node SDK's route table.
+     *
+     * @var list<array{string, string, string, string}>
+     */
+    public const SCHEDULES = [
+        ['schedules', 'create', 'POST', '/v1/schedules'],
+        ['schedules', 'preview', 'POST', '/v1/schedules/preview'],
+        ['schedules', 'list', 'GET', '/v1/schedules'],
+        ['schedules', 'get', 'GET', '/v1/schedules/{id}'],
+        ['schedules', 'update', 'PATCH', '/v1/schedules/{id}'],
+        ['schedules', 'pause', 'POST', '/v1/schedules/{id}/pause'],
+        ['schedules', 'resume', 'POST', '/v1/schedules/{id}/resume'],
+        ['schedules', 'skip', 'POST', '/v1/schedules/{id}/skip'],
+        ['schedules', 'delete', 'DELETE', '/v1/schedules/{id}'],
+        ['schedules', 'runs', 'GET', '/v1/schedules/{id}/runs'],
     ];
 
     /**
