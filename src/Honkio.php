@@ -46,7 +46,7 @@ use Honkio\Resource\Webhooks;
  */
 final class Honkio
 {
-    public const VERSION = '0.7.0';
+    public const VERSION = '0.8.0';
     public const DEFAULT_BASE_URL = 'https://api.honkio.ca';
 
     public readonly Emails $emails;

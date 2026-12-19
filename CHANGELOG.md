@@ -2,7 +2,7 @@
 
 Versions are published to Packagist from a read-only mirror by hand; a version without a date is not published yet.
 
-## Unreleased
+## 0.8.0
 
 ### Added
 
@@ -10,6 +10,7 @@ Versions are published to Packagist from a read-only mirror by hand; a version w
 - `WebhookEvents` gain the webhook events `schedule.run.succeeded`, `schedule.run.refused`, `schedule.paused` and `schedule.ended`.
 - `schedules->create($params, $idempotencyKey)` sends an Idempotency-Key, generated per call when you give none and kept across the SDK's retries: a retried create returns the first schedule instead of making a second one (which would send every occurrence twice).
 - `sched:` is a reserved Idempotency-Key prefix, like `notify:`: HonkIO uses it for the sends a schedule makes, so do not start your own keys with it.
+- A schedule's `paused_reason` can be `admin_disabled`: HonkIO support switched recurring schedules off for the account, and creating, resuming or editing a schedule to send throws `SCHEDULES_DISABLED` (403) until support switches them back on.
 
 ## 0.7.0 (2026-12-08)
 
