@@ -164,7 +164,7 @@ Query lists repeat the key (`['status' => ['a', 'b']]` becomes `status=a&status=
 | `domains` | `create($params)`, `get($id)`, `list()`, `update($id, $params)`, `verify($id)`, `remove($id)` |
 | `suppressions` | `create(['email_address' => ...])`, `list($query)` (`reason`, `address`), `remove($emailAddress)` |
 | `schedules` | `create($params, $idempotencyKey)`, `preview($params)`, `list($query)` (`status`, `target_type`, `limit`, `cursor`), `get($id)`, `update($id, $params)`, `pause($id)`, `resume($id)`, `skip($id)`, `delete($id)`, `runs($id, $query)`; see [Schedules](#schedules) |
-| `secureMessages` | `send($params, $idempotencyKey)`, `list($query)` (`status`, `limit`, `cursor`), `get($id)`, `content($id)` (needs the `secure_message_content` permission), `resend($id)`, `revoke($id)`; see [Secure messages](#secure-messages) |
+| `secureMessages` | `send($params, $idempotencyKey)`, `list($query)` (`status`, `channel`, `limit`, `cursor`), `get($id)`, `content($id)` (needs the `secure_message_content` permission), `resend($id)`, `revoke($id)`; see [Secure SMS](#secure-sms) |
 | `templates` | Templates with email, SMS and push parts in English and French (`/v1/templates`): `create`, `get($idOrAlias)`, `list`, `update`, `publish`, `rollback($idOrAlias, ['version' => 2])`, `versions`, `remove`; see [Templates](#templates) |
 | `emailTemplates` | Deprecated: use `templates`. The email-only shape (`/v1/email-templates`) of the templates that have an email part, with the same methods |
 | `authApps` | HonkIO Auth; see [HonkIO Auth](#honkio-auth) |
@@ -212,14 +212,14 @@ $honkio->schedules->resume($schedule['id']); // from the next occurrence after n
 
 `create` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `preview(['rule' => ..., 'timezone' => ...])` returns the next five run times without creating anything. A key limited to some numbers or domains must name a `from` it may use, and sees only its own schedules, so a `list` page can come back short while `has_more` is true.
 
-### Secure messages
+### Secure SMS
 
-A secure message sends text and files to one recipient without putting them in a text or an email. HonkIO stores the content encrypted at rest in Canada and holds the keys. The recipient gets a short notice with a link, by text or by email, opens the link and enters a one-time code to read the message on a HonkIO page; the notice carries none of the content. `to` is one Canadian mobile number (a notice by text) or one email address (a notice by email); `from` is one of your numbers or an address on a verified domain. An optional `secret` adds a question the recipient answers after the code.
+The resource is `secureMessages`, and each item it sends is a secure message. A secure message sends text and files to one recipient without putting them in a text or an email. HonkIO stores the content encrypted at rest in Canada and holds the keys. The recipient gets a short notice with a link, by text or by email, opens the link and enters a one-time code to read the message on a HonkIO page; the notice carries none of the content. `to` is one Canadian mobile number (a notice by text) or one email address (a notice by email); `from` is one of your numbers or an address on a verified domain. An optional `secret` adds a question the recipient answers after the code.
 
 ```php
 $message = $honkio->secureMessages->send([
-    'to' => 'pat@example.com', // or a Canadian mobile number, for a notice by text
-    'from' => 'billing@yourbusiness.ca',
+    'to' => '+16045559876', // or an email address, for a notice by email
+    'from' => '+14165551234',
     'body' => 'Your March statement is attached.',
     'attachments' => [['filename' => 'statement-2027-03.pdf', 'content_base64' => 'JVBERi0xLjQ=', 'content_type' => 'application/pdf']],
     'reference' => 'Statement 1042', // shown in the notice, never content

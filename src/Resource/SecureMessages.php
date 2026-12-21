@@ -42,7 +42,8 @@ final class SecureMessages
     }
 
     /**
-     * A page of secure messages in the key's mode, newest first: `status`, `limit`, `cursor`.
+     * A page of secure messages in the key's mode, newest first: `status`, `channel`, `limit`,
+     * `cursor`. `channel` is `sms` or `email`: only messages whose notice went by text or by email.
      * Never content or file names.
      *
      * @param array<string, mixed> $query

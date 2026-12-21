@@ -60,10 +60,10 @@ final class SecureMessagesResourcesTest extends TestCase
         $this->assertRequest($mock, 'GET', '/v1/secure-messages/sm_1', 0);
         $honkio->secureMessages->content('sm_1');
         $this->assertRequest($mock, 'GET', '/v1/secure-messages/sm_1/content', 1);
-        $honkio->secureMessages->list(['status' => 'locked', 'limit' => 5]);
+        $honkio->secureMessages->list(['status' => 'locked', 'channel' => 'email', 'limit' => 5]);
         $this->assertSame('/v1/secure-messages', $mock->request(2)->getUri()->getPath());
         parse_str($mock->request(2)->getUri()->getQuery(), $query);
-        $this->assertSame(['status' => 'locked', 'limit' => '5'], $query);
+        $this->assertSame(['status' => 'locked', 'channel' => 'email', 'limit' => '5'], $query);
         $honkio->secureMessages->resend('sm_1');
         $this->assertRequest($mock, 'POST', '/v1/secure-messages/sm_1/resend', 3);
         $honkio->secureMessages->revoke('sm_1');
