@@ -75,6 +75,20 @@ final class RetryTest extends TestCase
         }
     }
 
+    public function testSecureMessageResendIsNeverRetried(): void
+    {
+        // Each attempt is a paid resend: a carrier blip is answered at once, never repeated.
+        $mock = new MockHttp([self::error(503, 'CARRIER_UNAVAILABLE'), self::sent()]);
+
+        $this->expectException(\Honkio\Exception\HonkioException::class);
+        try {
+            $this->client($mock)->callArray('POST', '/v1/secure-messages/{id}/resend', ['id' => 'sm_1']);
+        } finally {
+            $this->assertSame(1, $mock->count());
+            $this->assertSame([], $this->waits);
+        }
+    }
+
     public function testNumberRateLimitedWaitsOutRetryAfter(): void
     {
         $mock = new MockHttp([self::error(429, 'NUMBER_RATE_LIMITED', ['retry_after_seconds' => 7], '7'), self::sent()]);

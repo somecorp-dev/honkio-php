@@ -25,6 +25,7 @@ use Honkio\Resource\Notify;
 use Honkio\Resource\Push;
 use Honkio\Resource\Recipients;
 use Honkio\Resource\Schedules;
+use Honkio\Resource\SecureMessages;
 use Honkio\Resource\OptInConfirmations;
 use Honkio\Resource\PhoneNumbers;
 use Honkio\Resource\Pricing;
@@ -59,6 +60,8 @@ final class Honkio
     public readonly Recipients $recipients;
     /** Recurring sends: a cron or nth-weekday rule that makes a normal send at each occurrence. */
     public readonly Schedules $schedules;
+    /** Secure messages: text and files stored encrypted in Canada, read by one recipient after a one-time code. */
+    public readonly SecureMessages $secureMessages;
     public readonly Batch $batch;
     public readonly Domains $domains;
     public readonly Suppressions $suppressions;
@@ -131,6 +134,7 @@ final class Honkio
         $this->notifications = new Notifications($http);
         $this->recipients = new Recipients($http);
         $this->schedules = new Schedules($http);
+        $this->secureMessages = new SecureMessages($http);
         $this->batch = new Batch($http);
         $this->domains = new Domains($http);
         $this->suppressions = new Suppressions($http);

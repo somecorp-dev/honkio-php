@@ -123,7 +123,7 @@ foreach ($limits['number_queues'] as $queue) {
 
 ## Idempotency
 
-`messages->send`, `emails->send`, `batch->send` and `schedules->create` always send an `Idempotency-Key` header: the key you pass as their last argument, otherwise a generated UUID that stays the same on each retry of that call. The API answers a repeated key with the original result, so a retry can never send or charge twice.
+`messages->send`, `emails->send`, `batch->send`, `secureMessages->send` and `schedules->create` always send an `Idempotency-Key` header: the key you pass as their last argument, otherwise a generated UUID that stays the same on each retry of that call. The API answers a repeated key with the original result, so a retry can never send or charge twice.
 
 The generated key covers only the client's own retries. If your code sends again after an exception (a queued job that runs again, say), pass your own key, derived from what is being sent (an order id), so the API recognises the repeat.
 
@@ -164,6 +164,7 @@ Query lists repeat the key (`['status' => ['a', 'b']]` becomes `status=a&status=
 | `domains` | `create($params)`, `get($id)`, `list()`, `update($id, $params)`, `verify($id)`, `remove($id)` |
 | `suppressions` | `create(['email_address' => ...])`, `list($query)` (`reason`, `address`), `remove($emailAddress)` |
 | `schedules` | `create($params, $idempotencyKey)`, `preview($params)`, `list($query)` (`status`, `target_type`, `limit`, `cursor`), `get($id)`, `update($id, $params)`, `pause($id)`, `resume($id)`, `skip($id)`, `delete($id)`, `runs($id, $query)`; see [Schedules](#schedules) |
+| `secureMessages` | `send($params, $idempotencyKey)`, `list($query)` (`status`, `limit`, `cursor`), `get($id)`, `content($id)` (needs the `secure_message_content` permission), `resend($id)`, `revoke($id)`; see [Secure messages](#secure-messages) |
 | `templates` | Templates with email, SMS and push parts in English and French (`/v1/templates`): `create`, `get($idOrAlias)`, `list`, `update`, `publish`, `rollback($idOrAlias, ['version' => 2])`, `versions`, `remove`; see [Templates](#templates) |
 | `emailTemplates` | Deprecated: use `templates`. The email-only shape (`/v1/email-templates`) of the templates that have an email part, with the same methods |
 | `authApps` | HonkIO Auth; see [HonkIO Auth](#honkio-auth) |
@@ -210,6 +211,28 @@ $honkio->schedules->resume($schedule['id']); // from the next occurrence after n
 ```
 
 `create` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `preview(['rule' => ..., 'timezone' => ...])` returns the next five run times without creating anything. A key limited to some numbers or domains must name a `from` it may use, and sees only its own schedules, so a `list` page can come back short while `has_more` is true.
+
+### Secure messages
+
+A secure message sends text and files to one recipient without putting them in a text or an email. HonkIO stores the content encrypted at rest in Canada and holds the keys. The recipient gets a short notice with a link, by text or by email, opens the link and enters a one-time code to read the message on a HonkIO page; the notice carries none of the content. `to` is one Canadian mobile number (a notice by text) or one email address (a notice by email); `from` is one of your numbers or an address on a verified domain. An optional `secret` adds a question the recipient answers after the code.
+
+```php
+$message = $honkio->secureMessages->send([
+    'to' => 'pat@example.com', // or a Canadian mobile number, for a notice by text
+    'from' => 'billing@yourbusiness.ca',
+    'body' => 'Your March statement is attached.',
+    'attachments' => [['filename' => 'statement-2027-03.pdf', 'content_base64' => 'JVBERi0xLjQ=', 'content_type' => 'application/pdf']],
+    'reference' => 'Statement 1042', // shown in the notice, never content
+    'secret' => ['prompt' => 'Your date of birth, YYYY-MM-DD', 'answer' => '1980-01-02'],
+    'expires_in' => 7 * 24 * 60 * 60, // seconds; the longest is 30 days
+], idempotencyKey: 'statement-1042'); // a retried send returns this message, never a second one
+
+$current = $honkio->secureMessages->get($message['id']); // status, counters, times; never the content
+$honkio->secureMessages->resend($message['id']); // a new link and a fresh notice; the old link stops working
+$honkio->secureMessages->revoke($message['id']); // the link stops and the content is deleted at once
+```
+
+`send` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `get` and `list` return status, counters and times, never the content, the file names or the link. `content($id)` reads back what you sent while it is stored, and needs the separate `secure_message_content` permission: a key has it only if it was created with it, and an agent (OAuth) connection never does. A live send is charged a flat price and each `resend` a lower one (`pricing->get()`), at most 5 resends for each message; `resend` is never retried automatically, since each attempt is a paid resend. A notice by text needs CASL consent on file, like any text. With a test key nothing is sent or charged, and the answer carries `link` and `test_code` so you can walk the recipient page.
 
 ### Consent
 

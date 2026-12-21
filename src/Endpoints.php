@@ -255,11 +255,28 @@ final class Endpoints
     ];
 
     /**
+     * The secure message routes (/v1/secure-messages). Held back from the public
+     * OpenAPI document until SECURE_MESSAGES_ENABLED, like push was, so
+     * tests/SecureMessagesResourcesTest.php checks them against the Node SDK's
+     * route table. At launch they move into ALL.
+     *
+     * @var list<array{string, string, string, string}>
+     */
+    public const SECURE_MESSAGES = [
+        ['secureMessages', 'send', 'POST', '/v1/secure-messages'],
+        ['secureMessages', 'list', 'GET', '/v1/secure-messages'],
+        ['secureMessages', 'get', 'GET', '/v1/secure-messages/{id}'],
+        ['secureMessages', 'content', 'GET', '/v1/secure-messages/{id}/content'],
+        ['secureMessages', 'resend', 'POST', '/v1/secure-messages/{id}/resend'],
+        ['secureMessages', 'revoke', 'POST', '/v1/secure-messages/{id}/revoke'],
+    ];
+
+    /**
      * Every route the SDK calls that the public snapshot does not have.
      *
      * @var list<array{string, string, string, string}>
      */
-    public const UNCHECKED = self::UNCHECKED_AUTH;
+    public const UNCHECKED = [...self::UNCHECKED_AUTH, ...self::SECURE_MESSAGES];
 
     /**
      * Every HonkIO Auth route the SDK calls: its ALL entries and the export

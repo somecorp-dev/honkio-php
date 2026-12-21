@@ -26,10 +26,14 @@ final class HttpClient
      * The routes that honour Idempotency-Key (api/src/routes/messages,
      * emails, push, notify and schedules' create). A call without a key gets a generated one, kept across its retries.
      */
-    private const KEYED_ROUTES = ['POST /v1/messages', 'POST /v1/emails', 'POST /v1/emails/batch', 'POST /v1/push', 'POST /v1/notify', 'POST /v1/schedules'];
+    private const KEYED_ROUTES = ['POST /v1/messages', 'POST /v1/emails', 'POST /v1/emails/batch', 'POST /v1/push', 'POST /v1/notify', 'POST /v1/secure-messages', 'POST /v1/schedules'];
 
-    /** Never retried: a sign-in code that arrives a minute late is useless, so the caller hears the first answer at once. */
-    private const NEVER_RETRIED = ['POST /v1/codes'];
+    /**
+     * Never retried: a sign-in code that arrives a minute late is useless, so the caller hears the first answer at once;
+     * and each secure message resend is a paid resend that uses one of the five, so a carrier blip is answered rather
+     * than repeated.
+     */
+    private const NEVER_RETRIED = ['POST /v1/codes', 'POST /v1/secure-messages/{id}/resend'];
 
     /** Nothing was sent or charged, and waiting is the fix: safe to retry on any route. */
     private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED'];
