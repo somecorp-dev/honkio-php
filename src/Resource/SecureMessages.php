@@ -8,8 +8,7 @@ use Honkio\Http\HttpClient;
 
 /**
  * Secure messages: text and files stored encrypted at rest in Canada, read by
- * one recipient on a HonkIO page after a one-time code. Held back until it
- * launches (the API answers 501 SECURE_MESSAGES_COMING_SOON until then).
+ * one recipient on a HonkIO page after a one-time code.
  */
 final class SecureMessages
 {
