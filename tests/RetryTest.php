@@ -107,6 +107,18 @@ final class RetryTest extends TestCase
         $this->assertSame([2.0], $this->waits);
     }
 
+    public function testAttachmentScanUnavailableIsRetriedAfterRetryAfterWithTheSameKey(): void
+    {
+        $mock = new MockHttp([self::error(503, 'ATTACHMENT_SCAN_UNAVAILABLE', ['message' => 'clamd unreachable'], '60'), self::sent()]);
+        $result = $this->client($mock)->callArray('POST', '/v1/emails', [], [], ['from' => 'a@example.ca', 'to' => 'b@example.ca', 'subject' => 'Hi', 'text' => 'Hi', 'attachments' => []]);
+
+        $this->assertSame(['id' => 'msg_1'], $result);
+        $this->assertSame(2, $mock->count());
+        $this->assertSame([60.0], $this->waits);
+        $this->assertMatchesRegularExpression(self::UUID, $mock->request(0)->getHeaderLine('Idempotency-Key'));
+        $this->assertSame($mock->request(0)->getHeaderLine('Idempotency-Key'), $mock->request(1)->getHeaderLine('Idempotency-Key'));
+    }
+
     public function testDetailsRetryAfterSecondsWhenTheHeaderIsMissing(): void
     {
         $mock = new MockHttp([self::error(503, 'CARRIER_THROTTLED', ['retry_after_seconds' => 3]), self::sent()]);
@@ -151,6 +163,9 @@ final class RetryTest extends TestCase
             'RECIPIENT_RATE_LIMITED' => [429, 'RECIPIENT_RATE_LIMITED'],
             'NUMBER_QUEUE_FULL' => [429, 'NUMBER_QUEUE_FULL'],
             'SENDING_PAUSED' => [403, 'SENDING_PAUSED'],
+            'ATTACHMENT_MALWARE_DETECTED' => [422, 'ATTACHMENT_MALWARE_DETECTED'],
+            'EMAIL_ATTACHMENT_NOT_SCANNABLE' => [422, 'EMAIL_ATTACHMENT_NOT_SCANNABLE'],
+            'SECURE_MESSAGE_FILE_TYPE_REFUSED' => [422, 'SECURE_MESSAGE_FILE_TYPE_REFUSED'],
         ];
     }
 

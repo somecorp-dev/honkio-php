@@ -94,6 +94,7 @@ The client sends a call again when the API refused it only because it should wai
 | `NUMBER_RATE_LIMITED` (429) | always: the sending number already has a minute of message segments waiting at the carrier (a local number sends 10 segments a minute) |
 | `CARRIER_THROTTLED` (503) | always: the carrier asked HonkIO to slow down and did not take the message; nothing was charged |
 | `CARRIER_UNAVAILABLE` (503) | always: the carrier could not be reached; nothing was sent or charged |
+| `ATTACHMENT_SCAN_UNAVAILABLE` (503) | always: the malware check on an email's or a secure message's files could not run; nothing was sent or charged (`Retry-After` is 60 seconds) |
 | `RATE_LIMITED` (429) | on a GET or a send with an idempotency key. Elsewhere it can be the route's own limit, such as one verification start per recipient a minute, where a repeat would send again |
 | `ConnectionException` | on a GET or a send with an idempotency key: the request may have reached the API |
 
@@ -104,7 +105,7 @@ $honkio = new Honkio($key, ['max_retries' => 4, 'max_retry_delay' => 30]);
 $noRetries = new Honkio($key, ['max_retries' => 0]);
 ```
 
-Never retried: `CARRIER_TIMEOUT` (the message may have gone out: check its status with `messages->get()` before sending again), `DAILY_LIMIT_REACHED`, `FANOUT_LIMIT_REACHED`, `RECIPIENT_RATE_LIMITED`, `SENDING_PAUSED`, `NUMBER_QUEUE_FULL`, `SCHEDULED_LIMIT_REACHED`, and every validation, consent or authentication error.
+Never retried: `CARRIER_TIMEOUT` (the message may have gone out: check its status with `messages->get()` before sending again), `DAILY_LIMIT_REACHED`, `FANOUT_LIMIT_REACHED`, `RECIPIENT_RATE_LIMITED`, `SENDING_PAUSED`, `NUMBER_QUEUE_FULL`, `SCHEDULED_LIMIT_REACHED`, the file refusals (`ATTACHMENT_MALWARE_DETECTED`, `EMAIL_ATTACHMENT_TYPE_BLOCKED`, `EMAIL_ATTACHMENT_NOT_SCANNABLE`, `SECURE_MESSAGE_FILE_TYPE_REFUSED`), and every validation, consent or authentication error.
 
 A local number sends 10 message segments a minute, so a burst bigger than that is spread out at that pace: each refusal says how long until there is room (about 6 seconds per segment waiting). For a list, send to a contact group or pace your sends; for real volume, use a verified toll-free number. Do not spread one list across several numbers to go faster: carriers treat that as snowshoeing and it breaks the acceptable use policy.
 
@@ -214,7 +215,7 @@ $honkio->schedules->resume($schedule['id']); // from the next occurrence after n
 
 ### Secure SMS
 
-The resource is `secureMessages`, and each item it sends is a secure message. A secure message sends text and files to one recipient without putting them in a text or an email. HonkIO stores the content encrypted at rest in Canada and holds the keys. The recipient gets a short notice with a link, by text or by email, opens the link and enters a one-time code to read the message on a HonkIO page; the notice carries none of the content. `to` is one Canadian mobile number (a notice by text) or one email address (a notice by email); `from` is one of your numbers or an address on a verified domain. An optional `secret` adds a question the recipient answers after the code.
+The resource is `secureMessages`, and each item it sends is a secure message. A secure message sends text and files to one recipient without putting them in a text or an email. HonkIO stores the content encrypted at rest in Canada. The recipient gets a short notice with a link, by text or by email, opens the link and enters a one-time code to read the message on a HonkIO page; the notice carries none of the content. `to` is one Canadian mobile number (a notice by text) or one email address (a notice by email); `from` is one of your numbers or an address on a verified domain. An optional `secret` adds a question the recipient answers after the code.
 
 ```php
 $message = $honkio->secureMessages->send([
@@ -233,6 +234,8 @@ $honkio->secureMessages->revoke($message['id']); // the link stops and the conte
 ```
 
 `send` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `get` and `list` return status, counters and times, never the content, the file names or the link. `content($id)` reads back what you sent while it is stored, and needs the separate `secure_message_content` permission: a key has it only if it was created with it, and an agent (OAuth) connection never does. A live send is charged a flat price and each `resend` a lower one (`pricing->get()`), at most 5 resends for each message; `resend` is never retried automatically, since each attempt is a paid resend. A notice by text needs CASL consent on file, like any text. With a test key nothing is sent or charged, and the answer carries `link` and `test_code` so you can walk the recipient page.
+
+Every file is checked for malware before anything is stored, sent or charged. A file that matches known malware throws with code `ATTACHMENT_MALWARE_DETECTED` (`details['filename']`, `details['signature']`). Programs and scripts, Office files with macros, password-protected files and archives, web pages and SVG images, and archives too large or too deeply nested to check are refused whatever they are called, with `SECURE_MESSAGE_FILE_TYPE_REFUSED` (`details['filename']`, `details['reason']`: `executable`, `macros`, `encrypted`, `web_page`, `type` or `too_complex`); send a PDF or an image instead. Email attachments get the same malware check (see [Retries](#retries) for `ATTACHMENT_SCAN_UNAVAILABLE`).
 
 ### Consent
 

@@ -35,8 +35,12 @@ final class HttpClient
      */
     private const NEVER_RETRIED = ['POST /v1/codes', 'POST /v1/secure-messages/{id}/resend'];
 
-    /** Nothing was sent or charged, and waiting is the fix: safe to retry on any route. */
-    private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED'];
+    /**
+     * Nothing was sent or charged, and waiting is the fix: safe to retry on any route.
+     * ATTACHMENT_SCAN_UNAVAILABLE: the malware check on an email's or a secure message's files could not run
+     * (Retry-After: 60).
+     */
+    private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED', 'ATTACHMENT_SCAN_UNAVAILABLE'];
 
     /** @var \Closure(float): void */
     private readonly \Closure $sleep;

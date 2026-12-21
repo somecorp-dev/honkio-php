@@ -22,7 +22,9 @@ final class SecureMessages
      * address (by email); `from` is your own active number or an address on a verified domain;
      * `body` is plain text, up to 50,000 characters. Other fields: `attachments` (up to 10 files,
      * 25 MB in all, shaped as for an email: `filename` and one of `content`, `content_base64` or
-     * `path`), `expires_in` (seconds, 300 to 2,592,000) or `expires_at` (not both; the default is
+     * `path`; each checked for malware before anything is stored or charged: 422
+     * ATTACHMENT_MALWARE_DETECTED or SECURE_MESSAGE_FILE_TYPE_REFUSED, 503 ATTACHMENT_SCAN_UNAVAILABLE,
+     * retried), `expires_in` (seconds, 300 to 2,592,000) or `expires_at` (not both; the default is
      * 30 days), `secret` (`['prompt' => ..., 'answer' => ...]`, the prompt one line of up to 200
      * characters with no web or email address, IP address or domain name and no control or
      * text-direction characters), `code_to` (a mobile number other than `to` needs consent on file),

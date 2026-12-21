@@ -100,7 +100,7 @@ final class Honkio
      *        http_client to a new Guzzle client. max_retries (default 2, 0 turns
      *        retrying off) is how often a refusal that waiting fixes
      *        (NUMBER_RATE_LIMITED, CARRIER_THROTTLED, CARRIER_UNAVAILABLE,
-     *        RATE_LIMITED) or a connection error is retried; a wait longer than
+     *        ATTACHMENT_SCAN_UNAVAILABLE, RATE_LIMITED) or a connection error is retried; a wait longer than
      *        max_retry_delay seconds (default 60) is not waited out.
      *
      * @throws InvalidArgumentException when there is no API key, or a retry option is negative.
