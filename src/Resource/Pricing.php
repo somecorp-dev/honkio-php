@@ -14,7 +14,7 @@ final class Pricing
 
     /**
      * Current prices in CAD: message_cost_cents per SMS segment,
-     * verification_cost_cents for a typical verification, local and toll-free
+     * verification_cost_cents for a successful verification, local and toll-free
      * number rent and fees, inbound SMS, and the email and push prices
      * (millicents, where the field name says so) while those products are
      * available. The same figures as the pricing page.
