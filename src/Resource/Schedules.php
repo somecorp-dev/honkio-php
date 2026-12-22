@@ -24,7 +24,9 @@ final class Schedules
      * Create a recurring send. Fields: `name` (up to 200 characters), `rule` (exactly one of
      * `['cron' => '0 9 * * 1']` or `['nth_weekday' => ['weekday' => 'fri', 'nth' => -1, 'time' => '16:00']]`),
      * `timezone` (an IANA name), `target` (exactly one of `sms`, `email`, `push`, `notify` or
-     * `group_sms`, holding the body that endpoint takes, without `scheduled_at` or `expires_at`),
+     * `group_sms`, holding the body that endpoint takes, without `scheduled_at` or `expires_at`;
+     * `pictures` in `sms` or `group_sms` are checked and shrunk when the schedule is saved, `get()`
+     * returns them and `list()` leaves them out),
      * and optionally `starts_at`, `ends_at` (ISO 8601 strings or DateTimeInterface; null for none)
      * and `max_runs`. Refusals throw as usual: INVALID_SCHEDULE_RULE, SCHEDULE_INTERVAL_TOO_SHORT,
      * SCHEDULE_LIMIT_REACHED, SCHEDULES_DISABLED (HonkIO support switched the account's schedules

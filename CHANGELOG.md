@@ -4,6 +4,12 @@ Versions are published to Packagist from a read-only mirror by hand; a version w
 
 ## Unreleased
 
+### Added
+
+- Picture messages (MMS). `messages->send(['pictures' => [['content' => $base64]]])` sends 1 to 5 JPEG, PNG or GIF pictures, up to 10 MB each and 20 MB together; `body` is then an optional caption. One flat price however many pictures or long the caption (`picture_message_price_cents` and `picture_message_inbound_price_cents` in `pricing->get()`). `messages->picture($id, $position)` downloads one picture's bytes, sent or received, and a message carries `pictures` (position, type, size, dimensions and url). A recurring schedule's `sms` or `group_sms` target takes `pictures` the same way; `schedules->get()` returns them and `schedules->list()` leaves them out.
+- `pictureMessages->get()`, `update(['enabled' => $on])` and `updateNumber($id, ['enabled' => $on])` read and change the switches: one for the account and one for each number, each turning sending and receiving pictures on together. Changing one needs a live key.
+- New error codes: `PICTURE_MESSAGES_OFF` (403, a switch is off), `PICTURE_REFUSED` (422, `details.reason`) and `PICTURE_MESSAGES_COMING_SOON` (501, until picture messages are available). `ATTACHMENT_MALWARE_DETECTED` and `ATTACHMENT_SCAN_UNAVAILABLE` cover pictures too. The `message.received` event has `pictures` on a picture message, beside `media_count`.
+
 ### Changed
 
 - A Verify code's text is charged when it is sent, and the verification fee (`verification_upcharge_cents`) only when the code is entered correctly: a code that expires, is replaced or runs out of attempts never pays it. `cost_cents` on a verification is the text until then, and the text plus the fee once it is `verified`. A live start needs a balance that covers the text, its fee and the fees of other pending codes (`INSUFFICIENT_BALANCE`). `verification_cost_cents` is what a successful one-segment verification costs in all. The transaction ledger records the fee as `verification_fee`.

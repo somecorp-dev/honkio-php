@@ -49,8 +49,9 @@ final class SchedulesResourcesTest extends TestCase
         $this->assertStringContainsString('"variables":{}', (string) $mock->request(0)->getBody());
 
         $rule = ['nth_weekday' => ['weekday' => 'fri', 'nth' => -1, 'time' => '16:00']];
-        $honkio->schedules->create(['name' => 'n', 'rule' => $rule, 'timezone' => 'UTC', 'target' => ['group_sms' => ['group_id' => 'cg_1', 'from' => '+14165550199', 'body' => 'Hi']]]);
+        $honkio->schedules->create(['name' => 'n', 'rule' => $rule, 'timezone' => 'UTC', 'target' => $group = ['group_sms' => ['group_id' => 'cg_1', 'from' => '+14165550199', 'pictures' => [['content' => 'R0lG']]]]]);
         $this->assertSame($rule, $mock->jsonBody(1)['rule']);
+        $this->assertSame($group, $mock->jsonBody(1)['target']);
         // A generated key, so a retried create returns the first schedule instead of making a second.
         $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $mock->request(1)->getHeaderLine('Idempotency-Key'));
     }

@@ -34,6 +34,14 @@ final class Messages
      * without an SMS part uses the default language's; a template with no
      * SMS part answers `TEMPLATE_CHANNEL_MISSING`.
      *
+     * `pictures` sends a picture message (MMS): 1 to 5
+     * `['content' => base64_encode($bytes)]`, each a JPEG, PNG or GIF, up to
+     * 10 MB each and 20 MB together. `body` is then an optional caption, and
+     * the price is flat. The API shrinks them to fit 600 KB, except a GIF,
+     * which must fit as it is (`PICTURE_REFUSED`). Picture messages must be on
+     * for the account and the number ({@see PictureMessages}), else
+     * `PICTURE_MESSAGES_OFF`.
+     *
      * @param array<string, mixed> $params
      * @return array<mixed>
      */
@@ -83,5 +91,14 @@ final class Messages
     public function cancel(string $id): null
     {
         return $this->http->callNull('DELETE', '/v1/messages/{id}', ['id' => $id]);
+    }
+
+    /**
+     * One picture of a message, sent or received, as a string of bytes.
+     * `$position` counts from 0. `NOT_FOUND` once the picture was deleted.
+     */
+    public function picture(string $id, int $position): string
+    {
+        return $this->http->callRaw('GET', '/v1/messages/{id}/pictures/{position}', ['id' => $id, 'position' => (string) $position]);
     }
 }

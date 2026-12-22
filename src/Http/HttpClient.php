@@ -37,8 +37,8 @@ final class HttpClient
 
     /**
      * Nothing was sent or charged, and waiting is the fix: safe to retry on any route.
-     * ATTACHMENT_SCAN_UNAVAILABLE: the malware check on an email's or a secure message's files could not run
-     * (Retry-After: 60).
+     * ATTACHMENT_SCAN_UNAVAILABLE: the malware check on an email's or a secure message's files, or a text's
+     * pictures, could not run (Retry-After: 60).
      */
     private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED', 'ATTACHMENT_SCAN_UNAVAILABLE'];
 

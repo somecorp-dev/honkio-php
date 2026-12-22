@@ -28,6 +28,7 @@ use Honkio\Resource\Schedules;
 use Honkio\Resource\SecureMessages;
 use Honkio\Resource\OptInConfirmations;
 use Honkio\Resource\PhoneNumbers;
+use Honkio\Resource\PictureMessages;
 use Honkio\Resource\Pricing;
 use Honkio\Resource\SendLimit;
 use Honkio\Resource\Suppressions;
@@ -74,6 +75,8 @@ final class Honkio
      */
     public readonly EmailTemplates $emailTemplates;
     public readonly Messages $messages;
+    /** The picture message (MMS) switches, for the account and each number. */
+    public readonly PictureMessages $pictureMessages;
     public readonly PhoneNumbers $phoneNumbers;
     public readonly TollFreeVerifications $tollFreeVerifications;
     public readonly BusinessVerification $businessVerification;
@@ -141,6 +144,7 @@ final class Honkio
         $this->templates = new Templates($http);
         $this->emailTemplates = new EmailTemplates($http);
         $this->messages = new Messages($http);
+        $this->pictureMessages = new PictureMessages($http);
         $this->phoneNumbers = new PhoneNumbers($http);
         $this->tollFreeVerifications = new TollFreeVerifications($http);
         $this->businessVerification = new BusinessVerification($http);

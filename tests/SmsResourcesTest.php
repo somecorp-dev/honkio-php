@@ -73,6 +73,36 @@ final class SmsResourcesTest extends TestCase
         $this->assertSame('order-1042', $mock->request()->getHeaderLine('Idempotency-Key'));
     }
 
+    public function testMessagesSendWithPictures(): void
+    {
+        [$honkio, $mock] = $this->with(['id' => 'msg_1']);
+        $params = ['from' => '+14165550100', 'to' => '+16135550123', 'pictures' => [['content' => base64_encode("\xff\xd8\xff")]]];
+        $honkio->messages->send($params);
+        $this->assertSame($params, $mock->jsonBody());
+        $this->assertSame('/9j/', $mock->jsonBody()['pictures'][0]['content']);
+    }
+
+    public function testMessagesPictureReturnsTheBytes(): void
+    {
+        [$honkio, $mock] = MockHttp::honkio([new Response(200, ['Content-Type' => 'image/gif'], 'GIF89a')]);
+        $this->assertSame('GIF89a', $honkio->messages->picture('msg_1', 0));
+        $this->assertRequest($mock, 'GET', '/v1/messages/msg_1/pictures/0');
+    }
+
+    public function testPictureMessageSwitches(): void
+    {
+        $switches = ['enabled' => true, 'disabled_by_support' => false, 'numbers' => []];
+        [$honkio, $mock] = MockHttp::honkio(array_fill(0, 3, MockHttp::json(200, $switches)));
+        $this->assertSame($switches, $honkio->pictureMessages->get());
+        $this->assertRequest($mock, 'GET', '/v1/picture-messages');
+        $honkio->pictureMessages->update(['enabled' => true]);
+        $this->assertRequest($mock, 'PATCH', '/v1/picture-messages', 1);
+        $this->assertSame(['enabled' => true], $mock->jsonBody(1));
+        $honkio->pictureMessages->updateNumber('pn_1', ['enabled' => false]);
+        $this->assertRequest($mock, 'PATCH', '/v1/picture-messages/numbers/pn_1', 2);
+        $this->assertSame(['enabled' => false], $mock->jsonBody(2));
+    }
+
     public function testMessagesSendFromATemplateKeepsVariablesAnObject(): void
     {
         [$honkio, $mock] = $this->with(['id' => 'msg_1']);

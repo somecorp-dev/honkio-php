@@ -94,7 +94,7 @@ The client sends a call again when the API refused it only because it should wai
 | `NUMBER_RATE_LIMITED` (429) | always: the sending number already has a minute of message segments waiting at the carrier (a local number sends 10 segments a minute) |
 | `CARRIER_THROTTLED` (503) | always: the carrier asked HonkIO to slow down and did not take the message; nothing was charged |
 | `CARRIER_UNAVAILABLE` (503) | always: the carrier could not be reached; nothing was sent or charged |
-| `ATTACHMENT_SCAN_UNAVAILABLE` (503) | always: the malware check on an email's or a secure message's files could not run; nothing was sent or charged (`Retry-After` is 60 seconds) |
+| `ATTACHMENT_SCAN_UNAVAILABLE` (503) | always: the malware check on an email's or a secure message's files, or a text's pictures, could not run; nothing was sent or charged (`Retry-After` is 60 seconds) |
 | `RATE_LIMITED` (429) | on a GET or a send with an idempotency key. Elsewhere it can be the route's own limit, such as one verification start per recipient a minute, where a repeat would send again |
 | `ConnectionException` | on a GET or a send with an idempotency key: the request may have reached the API |
 
@@ -105,7 +105,7 @@ $honkio = new Honkio($key, ['max_retries' => 4, 'max_retry_delay' => 30]);
 $noRetries = new Honkio($key, ['max_retries' => 0]);
 ```
 
-Never retried: `CARRIER_TIMEOUT` (the message may have gone out: check its status with `messages->get()` before sending again), `DAILY_LIMIT_REACHED`, `FANOUT_LIMIT_REACHED`, `RECIPIENT_RATE_LIMITED`, `SENDING_PAUSED`, `NUMBER_QUEUE_FULL`, `SCHEDULED_LIMIT_REACHED`, the file refusals (`ATTACHMENT_MALWARE_DETECTED`, `EMAIL_ATTACHMENT_TYPE_BLOCKED`, `EMAIL_ATTACHMENT_NOT_SCANNABLE`, `SECURE_MESSAGE_FILE_TYPE_REFUSED`), and every validation, consent or authentication error.
+Never retried: `CARRIER_TIMEOUT` (the message may have gone out: check its status with `messages->get()` before sending again), `DAILY_LIMIT_REACHED`, `FANOUT_LIMIT_REACHED`, `RECIPIENT_RATE_LIMITED`, `SENDING_PAUSED`, `NUMBER_QUEUE_FULL`, `SCHEDULED_LIMIT_REACHED`, the file refusals (`ATTACHMENT_MALWARE_DETECTED`, `EMAIL_ATTACHMENT_TYPE_BLOCKED`, `EMAIL_ATTACHMENT_NOT_SCANNABLE`, `SECURE_MESSAGE_FILE_TYPE_REFUSED`, `PICTURE_REFUSED`), and every validation, consent or authentication error.
 
 A local number sends 10 message segments a minute, so a burst bigger than that is spread out at that pace: each refusal says how long until there is room (about 6 seconds per segment waiting). For a list, send to a contact group or pace your sends; for real volume, use a verified toll-free number. Do not spread one list across several numbers to go faster: carriers treat that as snowshoeing and it breaks the acceptable use policy.
 
@@ -144,7 +144,8 @@ Query lists repeat the key (`['status' => ['a', 'b']]` becomes `status=a&status=
 
 | Property | Methods |
 |---|---|
-| `messages` (SMS) | `send($params, $idempotencyKey)` (the message plus `estimated_send_at`; `scheduled_at` sends it later, `expires_at` is the latest it may go out, by default `scheduled_at` plus 24 hours, else it fails with `SCHEDULED_SEND_EXPIRED` and is refunded), `get($id)`, `list($query)`, `update($id, $params)` (reschedule; `expires_at` null resets the deadline), `cancel($id)` (a scheduled message, refunded) |
+| `messages` (SMS) | `send($params, $idempotencyKey)` (the message plus `estimated_send_at`; `scheduled_at` sends it later, `expires_at` is the latest it may go out, by default `scheduled_at` plus 24 hours, else it fails with `SCHEDULED_SEND_EXPIRED` and is refunded), `get($id)`, `list($query)`, `update($id, $params)` (reschedule; `expires_at` null resets the deadline), `cancel($id)` (a scheduled message, refunded), `picture($id, $position)` (the picture as a string of bytes) |
+| `pictureMessages` | `get()`, `update(['enabled' => $on])`, `updateNumber($id, ['enabled' => $on])`; see [Picture messages](#picture-messages) |
 | `phoneNumbers` | `areaCodes()`, `search($query)` (`area_codes` may be a list), `provision($params)` (live keys; charges your balance), `list()`, `get($id)`, `release($id)` |
 | `tollFreeVerifications` | `options()`, `create($params)`, `update($id, $params)`, `submit($id)`, `cancel($id)`, `get($id)`, `list($query)` |
 | `businessVerification` | `get()` (null before a profile is saved), `save($params)`, `submit()` |
@@ -236,6 +237,30 @@ $honkio->secureMessages->revoke($message['id']); // the link stops and the conte
 `send` always sends an `Idempotency-Key`: yours, or a generated one kept across retries. `get` and `list` return status, counters and times, never the content, the file names or the link. `content($id)` reads back what you sent while it is stored, and needs the separate `secure_message_content` permission: a key has it only if it was created with it, and an agent (OAuth) connection never does. A live send is charged a flat price and each `resend` a lower one (`pricing->get()`), at most 5 resends for each message; `resend` is never retried automatically, since each attempt is a paid resend. A notice by text needs CASL consent on file, like any text. With a test key nothing is sent or charged, and the answer carries `link` and `test_code` so you can walk the recipient page.
 
 Every file is checked for malware before anything is stored, sent or charged. A file that matches known malware throws with code `ATTACHMENT_MALWARE_DETECTED` (`details['filename']`, `details['signature']`). Programs and scripts, Office files with macros, password-protected files and archives, web pages and SVG images, and archives too large or too deeply nested to check are refused whatever they are called, with `SECURE_MESSAGE_FILE_TYPE_REFUSED` (`details['filename']`, `details['reason']`: `executable`, `macros`, `encrypted`, `web_page`, `type` or `too_complex`); send a PDF or an image instead. Email attachments get the same malware check (see [Retries](#retries) for `ATTACHMENT_SCAN_UNAVAILABLE`).
+
+### Picture messages
+
+A picture message (MMS) carries 1 to 5 JPEG, PNG or GIF pictures, up to 10 MB each and 20 MB together, with `body` as an optional caption. HonkIO shrinks them to fit the 600 KB carriers accept, except a GIF, which must fit as it is. `content` is the file in base64.
+
+Picture messages are off until you turn them on, for the account and then for each number. Each switch turns sending and receiving pictures on together.
+
+```php
+$honkio->pictureMessages->update(['enabled' => true]); // the account; needs a live key
+$honkio->pictureMessages->updateNumber('pn_123', ['enabled' => true]); // one number, by its id
+
+$message = $honkio->messages->send([
+    'from' => '+14165551234',
+    'to' => '+16045559876',
+    'body' => 'Your order is ready.', // optional
+    'pictures' => [['content' => base64_encode(file_get_contents('order.jpg'))]],
+], idempotencyKey: 'order-1042');
+
+file_put_contents('copy.jpg', $honkio->messages->picture($message['id'], 0));
+```
+
+A picture message costs one flat price to send and one to receive, however many pictures or long the caption (`picture_message_price_cents` and `picture_message_inbound_price_cents` in `pricing->get()`). It needs CASL consent, and works with a scheduled time, a template and an idempotency key like any text. A [recurring schedule](#schedules)'s `sms` or `group_sms` target takes `pictures` too: they are checked and shrunk when you save it, `schedules->get()` returns them in base64 and `schedules->list()` leaves them out. A group run costs the flat price for each member. A refusal throws with its code: `PICTURE_MESSAGES_OFF` (403) when a switch is off, `PICTURE_REFUSED` (422, `details['reason']`) when the pictures cannot be sent, and `ATTACHMENT_MALWARE_DETECTED` (422). Nothing is sent or charged for any of them.
+
+A `message.received` event for a picture message has `media_count`, how many files the sender included, and `pictures`, the ones that were kept, in the same shape as on the message. Download each with `messages->picture($id, $position)`; a picture is deleted when its message text is, and is then `NOT_FOUND`.
 
 ### Consent
 
