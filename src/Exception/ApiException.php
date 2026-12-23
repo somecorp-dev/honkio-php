@@ -14,6 +14,14 @@ namespace Honkio\Exception;
 class ApiException extends \RuntimeException implements HonkioException
 {
     /**
+     * The Idempotency-Key a send carried, yours or the one the client made,
+     * when the send may have gone through (no answer, a 409 or a 5xx). Pass
+     * it on your next try of the same send so it can't go out or be charged
+     * twice. Null otherwise.
+     */
+    public ?string $idempotencyKey = null;
+
+    /**
      * @param mixed $details The envelope's `details`, or any fields the API sent beside the envelope.
      */
     final public function __construct(

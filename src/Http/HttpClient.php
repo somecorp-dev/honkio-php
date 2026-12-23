@@ -42,6 +42,13 @@ final class HttpClient
      */
     private const RETRY_ALWAYS = ['NUMBER_RATE_LIMITED', 'CARRIER_UNAVAILABLE', 'CARRIER_THROTTLED', 'ATTACHMENT_SCAN_UNAVAILABLE'];
 
+    /**
+     * The first attempt with this key is still being processed (it outlasted
+     * our timeout): the repeat waits for its result. Not CONFLICT, a code used
+     * for many things, nor IDEMPOTENCY_KEY_REUSED, which never changes.
+     */
+    private const IN_PROGRESS = ['EMAIL_IDEMPOTENCY_IN_PROGRESS', 'PUSH_IDEMPOTENCY_IN_PROGRESS'];
+
     /** @var \Closure(float): void */
     private readonly \Closure $sleep;
 
@@ -364,6 +371,10 @@ final class HttpClient
             } catch (ApiException|ConnectionException $e) {
                 $wait = $retry ? $this->retryWait($e, $safeToRepeat, $attempt, $retryAfter) : null;
                 if ($wait === null) {
+                    // No answer, a conflict with an earlier attempt, or a server error: the send may have gone through.
+                    if ($e instanceof ConnectionException || $e->statusCode === 409 || $e->statusCode >= 500) {
+                        $e->idempotencyKey = $options['headers']['Idempotency-Key'] ?? null;
+                    }
                     throw $e;
                 }
             }
@@ -375,9 +386,9 @@ final class HttpClient
     /**
      * Seconds to wait before retrying, or null to throw. RATE_LIMITED is also
      * a route's own limit (one verify start per recipient a minute), where a
-     * repeat sends again, and a connection error may have reached the API:
-     * both are retried only when repeating is harmless, a GET or a request
-     * with an idempotency key. CARRIER_TIMEOUT is never retried: the message
+     * repeat sends again, and a connection or gateway error (a 502, 503 or 504
+     * with no HonkIO code) may have reached the API: these are retried only
+     * when repeating is harmless, a GET or a request with an idempotency key. CARRIER_TIMEOUT is never retried: the message
      * may have gone out.
      */
     private function retryWait(ApiException|ConnectionException $e, bool $safeToRepeat, int $attempt, ?string $retryAfter): ?float
@@ -387,7 +398,11 @@ final class HttpClient
         }
         $retry = $e instanceof ConnectionException
             ? $safeToRepeat
-            : in_array($e->errorCode, self::RETRY_ALWAYS, true) || ($e->errorCode === 'RATE_LIMITED' && $safeToRepeat);
+            : in_array($e->errorCode, self::RETRY_ALWAYS, true) || ($safeToRepeat && (
+                $e->errorCode === 'RATE_LIMITED'
+                || in_array($e->errorCode, self::IN_PROGRESS, true)
+                || ($e->errorCode === 'application_error' && in_array($e->statusCode, [502, 503, 504], true))
+            ));
         if (!$retry) {
             return null;
         }

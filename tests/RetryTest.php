@@ -366,4 +366,91 @@ final class RetryTest extends TestCase
 
         $this->assertSame('raw', $this->client($mock)->callRaw('GET', '/v1/emails/received/{id}/raw', ['id' => 'in_1']));
     }
+
+    private static function gateway(int $status): Response
+    {
+        return new Response($status, ['Content-Type' => 'text/html'], '<html>Bad gateway</html>');
+    }
+
+    /** @return list<array{string, string}> */
+    public static function inProgressCodes(): array
+    {
+        return [['/v1/emails', 'EMAIL_IDEMPOTENCY_IN_PROGRESS'], ['/v1/push', 'PUSH_IDEMPOTENCY_IN_PROGRESS']];
+    }
+
+    #[DataProvider('inProgressCodes')]
+    public function testASendStillInProgressIsRepeatedWithTheSameKey(string $path, string $code): void
+    {
+        $mock = new MockHttp([self::error(409, $code), self::sent()]);
+
+        $this->assertSame(['id' => 'msg_1'], $this->client($mock)->callArray('POST', $path, [], [], ['a' => 1]));
+        $this->assertSame(2, $mock->count());
+        $this->assertCount(1, $this->waits);
+        $this->assertSame($mock->request(0)->getHeaderLine('Idempotency-Key'), $mock->request(1)->getHeaderLine('Idempotency-Key'));
+    }
+
+    /** @return list<array{int}> */
+    public static function gatewayStatuses(): array
+    {
+        return [[502], [503], [504]];
+    }
+
+    #[DataProvider('gatewayStatuses')]
+    public function testAGatewayErrorIsRepeatedOnAKeyedSendAndAGet(int $status): void
+    {
+        $mock = new MockHttp([self::gateway($status), self::sent(), self::gateway($status), self::sent()]);
+        $client = $this->client($mock);
+
+        $this->assertSame(['id' => 'msg_1'], $this->send($client));
+        $this->assertSame($mock->request(0)->getHeaderLine('Idempotency-Key'), $mock->request(1)->getHeaderLine('Idempotency-Key'));
+        $client->callArray('GET', '/v1/messages');
+        $this->assertSame(4, $mock->count());
+    }
+
+    public function testAGatewayErrorOnARequestWithoutAKeyIsNeverRepeated(): void
+    {
+        $mock = new MockHttp([self::gateway(502), self::sent()]);
+        try {
+            $this->client($mock)->callArray('POST', '/v1/verify', [], [], ['phone_number' => '+16135550123']);
+            $this->fail('expected an exception');
+        } catch (InternalServerException $e) {
+            $this->assertNull($e->idempotencyKey);
+        }
+        $this->assertSame(1, $mock->count());
+    }
+
+    public function testOtherConflictsAreNeverRepeated(): void
+    {
+        foreach (['CONFLICT', 'IDEMPOTENCY_KEY_REUSED'] as $code) {
+            $mock = new MockHttp([self::error(409, $code), self::sent()]);
+            try {
+                $this->send($this->client($mock));
+                $this->fail('expected an exception');
+            } catch (ApiException $e) {
+                $this->assertSame($code, $e->errorCode);
+            }
+            $this->assertSame(1, $mock->count());
+        }
+    }
+
+    public function testTheExceptionCarriesTheKeyItMade(): void
+    {
+        foreach ([self::error(409, 'CONFLICT'), self::error(503, 'CARRIER_TIMEOUT'), self::connectError()] as $reply) {
+            $mock = new MockHttp([$reply]);
+            try {
+                $this->send($this->client($mock, 0));
+                $this->fail('expected an exception');
+            } catch (ApiException|ConnectionException $e) {
+                $this->assertMatchesRegularExpression(self::UUID, (string) $e->idempotencyKey);
+                $this->assertSame($mock->request(0)->getHeaderLine('Idempotency-Key'), $e->idempotencyKey);
+            }
+        }
+        $mock = new MockHttp([self::error(422, 'VALIDATION_ERROR')]);
+        try {
+            $this->send($this->client($mock, 0));
+            $this->fail('expected an exception');
+        } catch (ApiException $e) {
+            $this->assertNull($e->idempotencyKey);
+        }
+    }
 }

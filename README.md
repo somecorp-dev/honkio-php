@@ -1,6 +1,6 @@
 # honkio/honkio-php
 
-The official PHP SDK for [HonkIO](https://honkio.ca): Canadian SMS and email, with CASL built in. Data is stored in Canada (ca-central-1).
+The official PHP SDK for [HonkIO](https://honkio.ca): Canadian SMS and email, with CASL built in. Data is stored in Canada.
 
 - PHP 8.2 or newer, [Guzzle](https://docs.guzzlephp.org) 7 (any `GuzzleHttp\ClientInterface` can be injected)
 - Requests are associative arrays in the API's own snake_case; responses are decoded associative arrays
@@ -97,6 +97,8 @@ The client sends a call again when the API refused it only because it should wai
 | `ATTACHMENT_SCAN_UNAVAILABLE` (503) | always: the malware check on an email's or a secure message's files, or a text's pictures, could not run; nothing was sent or charged (`Retry-After` is 60 seconds) |
 | `RATE_LIMITED` (429) | on a GET or a send with an idempotency key. Elsewhere it can be the route's own limit, such as one verification start per recipient a minute, where a repeat would send again |
 | `ConnectionException` | on a GET or a send with an idempotency key: the request may have reached the API |
+| `EMAIL_IDEMPOTENCY_IN_PROGRESS`, `PUSH_IDEMPOTENCY_IN_PROGRESS` (409) | always, with the same key: your first attempt is still being processed, and the repeat returns its result |
+| `application_error` with 502, 503 or 504 | on a GET or a send with an idempotency key: a gateway answered in place of the API, which may have had the request |
 
 Each retry waits as long as the API's `Retry-After` header (seconds, or an HTTP date to wait until) or `details['retry_after_seconds']` says, or backs off exponentially with jitter when it says nothing. By default a call is retried at most 2 times, and a wait longer than 60 seconds is not waited out: the exception is thrown at once. When retrying does not help, the last exception is thrown, the same as without retries. The client waits with `usleep()`, so a retry blocks the PHP process for the wait.
 
@@ -104,6 +106,8 @@ Each retry waits as long as the API's `Retry-After` header (seconds, or an HTTP 
 $honkio = new Honkio($key, ['max_retries' => 4, 'max_retry_delay' => 30]);
 $noRetries = new Honkio($key, ['max_retries' => 0]);
 ```
+
+When a send fails in a way that leaves its outcome unknown (no answer, a 409 or a 5xx), the exception's `$idempotencyKey` holds the key it carried, yours or the one the client made. Pass it as `idempotencyKey` when you try the same send again, so it can't go out or be charged twice.
 
 Never retried: `CARRIER_TIMEOUT` (the message may have gone out: check its status with `messages->get()` before sending again), `DAILY_LIMIT_REACHED`, `FANOUT_LIMIT_REACHED`, `RECIPIENT_RATE_LIMITED`, `SENDING_PAUSED`, `NUMBER_QUEUE_FULL`, `SCHEDULED_LIMIT_REACHED`, the file refusals (`ATTACHMENT_MALWARE_DETECTED`, `EMAIL_ATTACHMENT_TYPE_BLOCKED`, `EMAIL_ATTACHMENT_NOT_SCANNABLE`, `SECURE_MESSAGE_FILE_TYPE_REFUSED`, `PICTURE_REFUSED`), and every validation, consent or authentication error.
 

@@ -2,6 +2,16 @@
 
 Versions are published to Packagist from a read-only mirror by hand; a version without a date is not published yet.
 
+## Unreleased
+
+### Fixed
+
+- A send the API is still working on after a timeout is waited out instead of reported as failed: `EMAIL_IDEMPOTENCY_IN_PROGRESS` and `PUSH_IDEMPOTENCY_IN_PROGRESS` (409) are retried with the same idempotency key, and so is a 502, 503 or 504 from a gateway (no HonkIO code), on a GET or a send with an idempotency key only. A request without a key is still never repeated after one.
+
+### Added
+
+- When a send's outcome is unknown (no answer, a 409 or a 5xx), the exception's `$idempotencyKey` holds the key it carried, including one the client made. Pass it on your next try so the send can't go out or be charged twice.
+
 ## 0.10.1
 
 ### Fixed
