@@ -14,7 +14,9 @@ namespace Honkio\Auth;
  *   access token's expiry. $reason says why: `unreachable` (a connection
  *   error, a timeout, a 5xx: HonkIO is down, see isOffline()) or `busy`
  *   (HonkIO answered 429 or 408: it is shedding load and has neither
- *   refreshed nor refused; not an outage).
+ *   refreshed nor refused; not an outage) or `invalid_client` (HonkIO
+ *   answered 401: it refused this server's client id or secret and never
+ *   looked at the session; fix the configuration).
  * - `ended`: sign the user out now. $reason says why: `rejected` (HonkIO
  *   refused the refresh: the session was revoked, the user blocked or
  *   deleted, removed from the organization; $error carries the OAuth error),
@@ -60,6 +62,12 @@ final class RefreshResult
         return new self(self::KEPT, $tokens, 'busy');
     }
 
+    /** HonkIO refused the client id or secret (401), not the session: keep the old tokens for this request. */
+    public static function clientRefused(TokenSet $tokens): self
+    {
+        return new self(self::KEPT, $tokens, 'invalid_client', 'invalid_client');
+    }
+
     public static function ended(string $reason, ?string $error = null): self
     {
         return new self(self::ENDED, null, $reason, $error);
@@ -71,7 +79,7 @@ final class RefreshResult
         return $this->status !== self::ENDED;
     }
 
-    /** True when the session is kept because HonkIO can't be reached (not when it answered 429 or 408). */
+    /** True when the session is kept because HonkIO can't be reached (not when it answered 429, 408 or 401). */
     public function isOffline(): bool
     {
         return $this->status === self::KEPT && $this->reason === 'unreachable';

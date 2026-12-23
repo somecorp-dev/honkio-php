@@ -13,7 +13,8 @@ use Honkio\Exception\TokenVerificationException;
  * minutes, then refetched; while the issuer can't be reached, the cached keys
  * keep working for up to a week, so signed-in users stay signed in through an
  * outage. A token naming a key that isn't cached triggers a refetch (keys
- * rotate), at most once a minute.
+ * rotate), at most once a minute; a token straight from the token endpoint
+ * doesn't wait, since HonkIO doesn't make key ids up.
  */
 final class KeySet
 {
@@ -33,12 +34,14 @@ final class KeySet
     }
 
     /**
-     * The PEM public key for $kid.
+     * The PEM public key for $kid. $fromTokenEndpoint: the token came straight
+     * from HonkIO, so an unknown kid is a key published since the last fetch,
+     * and is fetched at once. Never set it for a token a caller presented.
      *
      * @throws TokenVerificationException unknown_key when the issuer does not publish it
      * @throws IssuerUnavailableException when it isn't cached and the keys can't be fetched
      */
-    public function publicKeyPem(string $kid): string
+    public function publicKeyPem(string $kid, bool $fromTokenEndpoint = false): string
     {
         $key = 'honkio-auth:jwks:' . hash('sha256', $this->discovery->issuer());
         $now = ($this->clock)();
@@ -51,7 +54,7 @@ final class KeySet
         if ($found !== null && ($now - $fetchedAt < self::FRESH_SECONDS || $this->breaker?->paused() === true)) {
             return $found;
         }
-        if ($keys !== null && $found === null && $now - $fetchedAt < self::REFETCH_MIN_SECONDS) {
+        if (!$fromTokenEndpoint && $keys !== null && $found === null && $now - $fetchedAt < self::REFETCH_MIN_SECONDS) {
             throw new TokenVerificationException('unknown_key', 'The token was signed with a key the issuer does not publish.');
         }
 

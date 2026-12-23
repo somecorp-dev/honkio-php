@@ -110,10 +110,45 @@ final class TokenRefresherTest extends TestCase
         $this->assertSame('old.id.token', $result->tokens->idToken);
     }
 
+    public function testAWrongClientSecretKeepsTheSessionAndIsReportedOnceAMinute(): void
+    {
+        $log = tempnam(sys_get_temp_dir(), 'honkio');
+        $this->assertIsString($log);
+        $before = ini_set('error_log', $log);
+        try {
+            $refused = fn (): Response => MockHttp::json(401, ['error' => 'invalid_client']);
+            $mock = new MockHttp([$this->f->discoveryResponse(), $refused(), $refused(), $refused(), $refused(), $this->tokenResponse(), $this->f->jwksResponse()]);
+            $auth = $this->f->auth($mock, new InMemoryCache(fn (): float => (float) $this->f->now));
+            for ($i = 0; $i < 4; $i++) {
+                $result = $auth->refresh(new TokenSet('a', "hka_rt_$i", 'i', $this->f->now - 5, 'usr_1'));
+                $this->assertSame(RefreshResult::KEPT, $result->status);
+                $this->assertSame('invalid_client', $result->reason);
+                $this->assertSame('invalid_client', $result->error);
+                $this->assertFalse($result->isOffline());
+            }
+            $lines = (string) file_get_contents($log);
+            $this->assertSame(1, substr_count($lines, 'invalid_client'));
+            $this->assertStringContainsString(AuthFixture::ISSUER, $lines);
+            $this->assertStringNotContainsString('shh', $lines);
+            // The right secret refreshes the same session: nothing was lost, and nothing was paused.
+            $this->assertSame(RefreshResult::REFRESHED, $auth->refresh($this->expiredSet())->status);
+        } finally {
+            ini_set('error_log', (string) $before);
+            unlink($log);
+        }
+    }
+
+    public function testAWrongClientSecretStillEndsTheSessionAfter24Hours(): void
+    {
+        $mock = new MockHttp([$this->f->discoveryResponse(), MockHttp::json(401, ['error' => 'invalid_client'])]);
+        $result = $this->f->auth($mock)->refresh($this->expiredSet(TokenRefresher::OUTAGE_GRACE_SECONDS + 1));
+        $this->assertSame('outage_limit', $result->reason);
+    }
+
     /** @return array<string, array{int}> */
     public static function refusals(): array
     {
-        return ['400 invalid_grant' => [400], '401 invalid_client' => [401], '403 forbidden' => [403], '404 not found' => [404]];
+        return ['400 invalid_grant' => [400], '403 forbidden' => [403], '404 not found' => [404]];
     }
 
     #[DataProvider('refusals')]

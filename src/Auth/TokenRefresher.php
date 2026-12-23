@@ -26,6 +26,11 @@ use Honkio\Honkio;
  *   refused: the old tokens are kept for this request only, without the
  *   outage treatment ({@see RefreshResult::busy()}), and the next request
  *   tries again. Never past the same 24-hour limit.
+ * - If HonkIO answers 401 (invalid_client: a wrong or rotated client secret),
+ *   it refused this server and never looked at the session: the tokens are
+ *   kept the same way ({@see RefreshResult::clientRefused()}) and PHP's error
+ *   log gets a line, at most once a minute, so a deploy with the right secret
+ *   picks every session up again.
  * - If HonkIO refuses the refresh (any other 4xx: revoked, blocked, deleted,
  *   removed from the organization, a reused refresh token), it ends at once.
  * - Once {@see OutageBreaker::TRIP_SESSIONS} different sessions in a row
@@ -48,6 +53,9 @@ final class TokenRefresher
     public const EXPIRY_SKEW_SECONDS = 30;
     /** How long a refresh's result is handed to requests that arrive with the same old refresh token. */
     public const DEDUPE_SECONDS = 2;
+
+    /** A refused client secret is logged at most this often. */
+    private const CLIENT_REFUSED_LOG_SECONDS = 60;
 
     /** HonkIO answered but would not handle the refresh now: neither an outage nor a refusal. */
     private const BUSY_STATUSES = [408, 429];
@@ -142,6 +150,11 @@ final class TokenRefresher
         if (in_array($status, self::BUSY_STATUSES, true)) {
             return $this->withinLimit($tokens, $now) ? RefreshResult::busy($tokens) : RefreshResult::ended('outage_limit');
         }
+        if ($status === 401) {
+            $this->logClientRefused();
+
+            return $this->withinLimit($tokens, $now) ? RefreshResult::clientRefused($tokens) : RefreshResult::ended('outage_limit');
+        }
         if ($status < 200 || $status >= 300) {
             $error = is_array($body) && is_string($body['error'] ?? null) ? $body['error'] : null;
 
@@ -167,8 +180,8 @@ final class TokenRefresher
         $idToken = is_string($body['id_token'] ?? null) && $body['id_token'] !== '' ? $body['id_token'] : null;
         try {
             try {
-                $accessClaims = $this->verifier->verifyAccessToken($access);
-                $idClaims = $idToken !== null ? $this->verifier->verifyIdToken($idToken) : null;
+                $accessClaims = $this->verifier->verifyFromTokenEndpoint($access, true);
+                $idClaims = $idToken !== null ? $this->verifier->verifyFromTokenEndpoint($idToken, false) : null;
             } catch (IssuerUnavailableException) {
                 // Straight from the token endpoint over TLS; the keys are what's unreachable.
                 $accessClaims = $this->verifier->checkFromTokenEndpoint($access, true);
@@ -289,6 +302,18 @@ final class TokenRefresher
         } catch (\JsonException) {
             return null;
         }
+    }
+
+    /** Users stay signed in for now, so nothing else would tell the developer. Never logs the secret or a token. */
+    private function logClientRefused(): void
+    {
+        $issuer = $this->discovery->issuer();
+        $key = 'honkio-auth:client-refused:' . hash('sha256', $issuer . '|' . $this->clientId);
+        if ($this->cache->get($key) !== null) {
+            return;
+        }
+        $this->cache->set($key, ['logged' => true], self::CLIENT_REFUSED_LOG_SECONDS);
+        error_log("HonkIO Auth: $issuer refused the client id or client secret (401 invalid_client). Sessions can't be refreshed and end 24 hours after their access token expired: check that the client secret is the app's current one.");
     }
 
     /** HonkIO could not be reached for this session: count it toward the breaker, keep the session. */

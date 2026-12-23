@@ -196,8 +196,8 @@ final class HonkioAuth
         if (!is_string($access) || $access === '' || !is_string($idToken) || $idToken === '') {
             throw new TokenVerificationException('malformed', 'The token response has no access token or ID token (is the openid scope requested?).');
         }
-        $idClaims = $this->verifier->verifyIdToken($idToken, $nonce);
-        $accessClaims = $this->verifier->verifyAccessToken($access);
+        $idClaims = $this->verifier->verifyFromTokenEndpoint($idToken, false, $nonce);
+        $accessClaims = $this->verifier->verifyFromTokenEndpoint($access, true);
         if ($idClaims['sub'] !== $accessClaims['sub']) {
             throw new TokenVerificationException('missing_subject', 'The ID token and access token name different users.');
         }

@@ -60,6 +60,23 @@ final class TokenVerifier
     }
 
     /**
+     * verifyIdToken() or verifyAccessToken() for a token that arrived directly
+     * from the token endpoint: a key published since the last fetch is fetched
+     * at once ({@see KeySet::publicKeyPem()}).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws TokenVerificationException
+     * @throws IssuerUnavailableException when the signing key isn't cached and can't be fetched
+     *
+     * @internal
+     */
+    public function verifyFromTokenEndpoint(string $jwt, bool $access, ?string $nonce = null): array
+    {
+        return $this->verify($jwt, $access ? self::ACCESS : self::ID, $nonce, true, true);
+    }
+
+    /**
      * Every check except the signature, for tokens that arrived directly from
      * the token endpoint over TLS (OpenID Connect Core 3.1.3.7) while the keys
      * could not be fetched.
@@ -81,7 +98,7 @@ final class TokenVerifier
      * @throws TokenVerificationException
      * @throws IssuerUnavailableException
      */
-    private function verify(string $jwt, string $kind, ?string $nonce, bool $checkSignature): array
+    private function verify(string $jwt, string $kind, ?string $nonce, bool $checkSignature, bool $fromTokenEndpoint = false): array
     {
         ['header' => $header, 'payload' => $claims, 'signingInput' => $input, 'signature' => $signature] = Jwt::decode($jwt);
 
@@ -105,7 +122,7 @@ final class TokenVerifier
             if (!is_string($kid) || $kid === '') {
                 throw new TokenVerificationException('unknown_key', 'The token names no signing key.');
             }
-            if (!Jwt::verifyEs256($input, $signature, $this->keys->publicKeyPem($kid))) {
+            if (!Jwt::verifyEs256($input, $signature, $this->keys->publicKeyPem($kid, $fromTokenEndpoint))) {
                 throw new TokenVerificationException('bad_signature', 'The token\'s signature does not match.');
             }
         }
