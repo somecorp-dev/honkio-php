@@ -2,7 +2,7 @@
 
 Versions are published to Packagist from a read-only mirror by hand; a version without a date is not published yet.
 
-## Unreleased
+## 0.10.2
 
 ### Fixed
 
@@ -10,9 +10,10 @@ Versions are published to Packagist from a read-only mirror by hand; a version w
 
 ### Added
 
+- Webhooks: `message.received` can carry `matched_keyword`, the `id` and `word` of your own SMS keyword that the text matched, or null. HonkIO answers those texts itself, so skip them if your code replies to texts too. Keywords are set up in the dashboard, not through this SDK.
 - When a send's outcome is unknown (no answer, a 409 or a 5xx), the exception's `$idempotencyKey` holds the key it carried, including one the client made. Pass it on your next try so the send can't go out or be charged twice.
 
-## 0.10.1
+## 0.10.1 (2026-12-22)
 
 ### Fixed
 
